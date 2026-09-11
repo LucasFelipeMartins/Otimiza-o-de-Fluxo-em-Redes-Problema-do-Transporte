@@ -1,93 +1,371 @@
-// Conteúdo movido para este arquivo. (Mantido idêntico ao original para preservar comportamento.)
-// --- ALGORITMOS ---
-function metodoCantoNoroeste(oferta, demanda) {
-    let ofertaRestante = [...oferta];
-    let demandaRestante = [...demanda];
-    let numFornecedores = oferta.length;
-    let numConsumidores = demanda.length;
-    let alocacao = Array.from({ length: numFornecedores }, () => Array(numConsumidores).fill(0));
-    let i = 0, j = 0;
-    while (i < numFornecedores && j < numConsumidores) {
-        let quantidade = Math.min(ofertaRestante[i], demandaRestante[j]);
-        alocacao[i][j] = quantidade;
-        ofertaRestante[i] -= quantidade;
-        demandaRestante[j] -= quantidade;
-        if (ofertaRestante[i] === 0) i++; else if (demandaRestante[j] === 0) j++;
+'use strict';
+
+let metodoAtualId = 'noroeste';
+
+const ETAPAS = ['step-0', 'step-1', 'step-2', 'step-3'];
+
+function elemento(id) {
+    return document.getElementById(id);
+}
+
+function mostrar(id) {
+    elemento(id).classList.remove('hidden');
+}
+
+function esconder(id) {
+    elemento(id).classList.add('hidden');
+}
+
+function irParaEtapa(idEtapa) {
+    ETAPAS.forEach(esconder);
+    mostrar(idEtapa);
+}
+
+function definirTexto(id, texto) {
+    elemento(id).innerText = texto;
+}
+
+function lerInteiro(id) {
+    return parseInt(elemento(id).value, 10);
+}
+
+function lerNumero(id) {
+    return parseFloat(elemento(id).value);
+}
+
+function repetirHtml(quantidade, criarItem) {
+    return Array.from({ length: quantidade }, (_, indice) => criarItem(indice)).join('');
+}
+
+function somar(lista) {
+    return lista.reduce((total, valor) => total + valor, 0);
+}
+
+function criarMatrizZerada(numLinhas, numColunas) {
+    return Array.from({ length: numLinhas }, () => Array(numColunas).fill(0));
+}
+
+function obterColuna(matriz, coluna) {
+    return matriz.map((linha) => linha[coluna]);
+}
+
+function calcularCustoTotal(alocacao, custos) {
+    let total = 0;
+    for (let linha = 0; linha < alocacao.length; linha++) {
+        for (let coluna = 0; coluna < alocacao[linha].length; coluna++) {
+            total += alocacao[linha][coluna] * custos[linha][coluna];
+        }
     }
+    return total;
+}
+
+function metodoCantoNoroeste(oferta, demanda) {
+    const ofertaRestante = [...oferta];
+    const demandaRestante = [...demanda];
+    const alocacao = criarMatrizZerada(oferta.length, demanda.length);
+
+    let linha = 0;
+    let coluna = 0;
+    while (linha < oferta.length && coluna < demanda.length) {
+        const quantidade = Math.min(ofertaRestante[linha], demandaRestante[coluna]);
+        alocacao[linha][coluna] = quantidade;
+        ofertaRestante[linha] -= quantidade;
+        demandaRestante[coluna] -= quantidade;
+
+        if (ofertaRestante[linha] === 0) {
+            linha++;
+        } else if (demandaRestante[coluna] === 0) {
+            coluna++;
+        }
+    }
+
     return alocacao;
 }
 
 function metodoCustoMinimo(oferta, demanda, custos) {
-    let ofertaRestante = [...oferta];
-    let demandaRestante = [...demanda];
-    let numFornecedores = oferta.length;
-    let numConsumidores = demanda.length;
-    let alocacao = Array.from({ length: numFornecedores }, () => Array(numConsumidores).fill(0));
-    let celulas = [];
-    for (let i = 0; i < numFornecedores; i++) for (let j = 0; j < numConsumidores; j++) celulas.push({ linha: i, coluna: j, custo: custos[i][j] });
-    celulas.sort((a, b) => a.custo - b.custo);
-    for (let k = 0; k < celulas.length; k++) {
-        let i = celulas[k].linha, j = celulas[k].coluna;
-        if (ofertaRestante[i] > 0 && demandaRestante[j] > 0) {
-            let quantidade = Math.min(ofertaRestante[i], demandaRestante[j]);
-            alocacao[i][j] = quantidade;
-            ofertaRestante[i] -= quantidade;
-            demandaRestante[j] -= quantidade;
+    const ofertaRestante = [...oferta];
+    const demandaRestante = [...demanda];
+    const alocacao = criarMatrizZerada(oferta.length, demanda.length);
+
+    const celulas = [];
+    for (let linha = 0; linha < oferta.length; linha++) {
+        for (let coluna = 0; coluna < demanda.length; coluna++) {
+            celulas.push({ linha, coluna, custo: custos[linha][coluna] });
         }
     }
+    celulas.sort((a, b) => a.custo - b.custo);
+
+    for (const { linha, coluna } of celulas) {
+        const podeAlocar = ofertaRestante[linha] > 0 && demandaRestante[coluna] > 0;
+        if (!podeAlocar) continue;
+
+        const quantidade = Math.min(ofertaRestante[linha], demandaRestante[coluna]);
+        alocacao[linha][coluna] = quantidade;
+        ofertaRestante[linha] -= quantidade;
+        demandaRestante[coluna] -= quantidade;
+    }
+
     return alocacao;
+}
+
+function calcularPenalidade(custosDisponiveis) {
+    if (custosDisponiveis.length === 0) return -Infinity;
+    if (custosDisponiveis.length === 1) return custosDisponiveis[0];
+
+    const ordenados = [...custosDisponiveis].sort((a, b) => a - b);
+    return ordenados[1] - ordenados[0];
+}
+
+function indiceDoMenorCusto(custosDaLinha, posicoesAtivas) {
+    let menorCusto = Infinity;
+    let indiceEscolhido = -1;
+
+    custosDaLinha.forEach((custo, indice) => {
+        if (posicoesAtivas[indice] && custo < menorCusto) {
+            menorCusto = custo;
+            indiceEscolhido = indice;
+        }
+    });
+
+    return indiceEscolhido;
 }
 
 function metodoAproximacaoVogel(oferta, demanda, custos) {
-    let ofertaRestante = [...oferta];
-    let demandaRestante = [...demanda];
-    let numFornecedores = oferta.length;
-    let numConsumidores = demanda.length;
-    let alocacao = Array.from({ length: numFornecedores }, () => Array(numConsumidores).fill(0));
-    let linhasAtivas = Array(numFornecedores).fill(true);
-    let colunasAtivas = Array(numConsumidores).fill(true);
-    let numLinhasAtivas = numFornecedores, numColunasAtivas = numConsumidores;
-    while (numLinhasAtivas > 0 && numColunasAtivas > 0) {
-        let penalidadesLinha = Array(numFornecedores).fill(-1);
-        let penalidadesColuna = Array(numConsumidores).fill(-1);
-        for (let i = 0; i < numFornecedores; i++) if (linhasAtivas[i]) {
-            let custosLinha = [];
-            for (let j = 0; j < numConsumidores; j++) if (colunasAtivas[j]) custosLinha.push(custos[i][j]);
-            if (custosLinha.length >= 2) { custosLinha.sort((a,b)=>a-b); penalidadesLinha[i] = custosLinha[1]-custosLinha[0]; }
-            else if (custosLinha.length === 1) penalidadesLinha[i] = custosLinha[0];
+    const ofertaRestante = [...oferta];
+    const demandaRestante = [...demanda];
+    const alocacao = criarMatrizZerada(oferta.length, demanda.length);
+    const linhasAtivas = Array(oferta.length).fill(true);
+    const colunasAtivas = Array(demanda.length).fill(true);
+
+    while (linhasAtivas.includes(true) && colunasAtivas.includes(true)) {
+        const penalidadesLinha = linhasAtivas.map((ativa, linha) => {
+            if (!ativa) return -Infinity;
+            const custosDisponiveis = custos[linha].filter((_, coluna) => colunasAtivas[coluna]);
+            return calcularPenalidade(custosDisponiveis);
+        });
+
+        const penalidadesColuna = colunasAtivas.map((ativa, coluna) => {
+            if (!ativa) return -Infinity;
+            const custosDisponiveis = obterColuna(custos, coluna).filter((_, linha) => linhasAtivas[linha]);
+            return calcularPenalidade(custosDisponiveis);
+        });
+
+        const maiorPenalidadeLinha = Math.max(...penalidadesLinha);
+        const maiorPenalidadeColuna = Math.max(...penalidadesColuna);
+
+        let linha;
+        let coluna;
+        if (maiorPenalidadeLinha >= maiorPenalidadeColuna) {
+            linha = penalidadesLinha.indexOf(maiorPenalidadeLinha);
+            coluna = indiceDoMenorCusto(custos[linha], colunasAtivas);
+        } else {
+            coluna = penalidadesColuna.indexOf(maiorPenalidadeColuna);
+            linha = indiceDoMenorCusto(obterColuna(custos, coluna), linhasAtivas);
         }
-        for (let j = 0; j < numConsumidores; j++) if (colunasAtivas[j]) {
-            let custosColuna = [];
-            for (let i = 0; i < numFornecedores; i++) if (linhasAtivas[i]) custosColuna.push(custos[i][j]);
-            if (custosColuna.length >= 2) { custosColuna.sort((a,b)=>a-b); penalidadesColuna[j] = custosColuna[1]-custosColuna[0]; }
-            else if (custosColuna.length === 1) penalidadesColuna[j] = custosColuna[0];
+
+        const quantidade = Math.min(ofertaRestante[linha], demandaRestante[coluna]);
+        alocacao[linha][coluna] = quantidade;
+        ofertaRestante[linha] -= quantidade;
+        demandaRestante[coluna] -= quantidade;
+
+        if (ofertaRestante[linha] === 0) {
+            linhasAtivas[linha] = false;
+        } else if (demandaRestante[coluna] === 0) {
+            colunasAtivas[coluna] = false;
         }
-        let maiorPenalidade=-1, ehLinha=true, indiceMaiorPenalidade=-1;
-        for (let i=0;i<numFornecedores;i++) if (penalidadesLinha[i]>maiorPenalidade){maiorPenalidade=penalidadesLinha[i]; ehLinha=true; indiceMaiorPenalidade=i}
-        for (let j=0;j<numConsumidores;j++) if (penalidadesColuna[j]>maiorPenalidade){maiorPenalidade=penalidadesColuna[j]; ehLinha=false; indiceMaiorPenalidade=j}
-        if (maiorPenalidade===-1) break;
-        let linhaEscolhida=-1, colunaEscolhida=-1, menorCusto=Infinity;
-        if (ehLinha) { linhaEscolhida=indiceMaiorPenalidade; for (let j=0;j<numConsumidores;j++) if (colunasAtivas[j] && custos[linhaEscolhida][j]<menorCusto){menorCusto=custos[linhaEscolhida][j]; colunaEscolhida=j} }
-        else { colunaEscolhida=indiceMaiorPenalidade; for (let i=0;i<numFornecedores;i++) if (linhasAtivas[i] && custos[i][colunaEscolhida]<menorCusto){menorCusto=custos[i][colunaEscolhida]; linhaEscolhida=i} }
-        let quantidade = Math.min(ofertaRestante[linhaEscolhida], demandaRestante[colunaEscolhida]);
-        alocacao[linhaEscolhida][colunaEscolhida] = quantidade;
-        ofertaRestante[linhaEscolhida] -= quantidade; demandaRestante[colunaEscolhida] -= quantidade;
-        if (ofertaRestante[linhaEscolhida] === 0) { linhasAtivas[linhaEscolhida] = false; numLinhasAtivas--; }
-        else if (demandaRestante[colunaEscolhida] === 0) { colunasAtivas[colunaEscolhida] = false; numColunasAtivas--; }
     }
+
     return alocacao;
 }
 
-// --- INTERAÇÃO COM A INTERFACE ---
-let metodoAtualId = 'noroeste';
-function selecionarMetodo(id, nome){ metodoAtualId = id; document.getElementById('titulo-principal').innerText = nome; document.getElementById('subtitulo-principal').innerText = 'Preencha as dimensões para continuar'; document.getElementById('step-0').classList.add('hidden'); document.getElementById('step-1').classList.remove('hidden'); }
-function voltarMenu(){ document.getElementById('titulo-principal').innerText = 'Problema do Transporte'; document.getElementById('subtitulo-principal').innerText = 'Escolha um método para distribuir o transporte'; document.getElementById('step-0').classList.remove('hidden'); document.getElementById('step-1').classList.add('hidden'); document.getElementById('step-2').classList.add('hidden'); document.getElementById('step-3').classList.add('hidden'); }
-function gerarFormularios(){ const numF=parseInt(document.getElementById('numFornecedores').value); const numC=parseInt(document.getElementById('numConsumidores').value); if(isNaN(numF)||isNaN(numC)||numF<1||numC<1){alert('Por favor, insira valores válidos e maiores que zero.');return;} const divFornecedores=document.getElementById('inputs-fornecedores'); const divConsumidores=document.getElementById('inputs-consumidores'); const painelCustos=document.getElementById('painel-custos'); const divCustos=document.getElementById('inputs-custos'); divFornecedores.innerHTML=''; divConsumidores.innerHTML=''; for(let i=0;i<numF;i++){ divFornecedores.innerHTML+=`<div class="flex items-center space-x-3"><label class="w-24 text-sm font-medium text-gray-700">Fornecedor ${i+1}:</label><input type="number" id="oferta_${i}" min="0" placeholder="Cap." class="flex-1 border border-gray-300 rounded px-3 py-1.5 focus:ring-blue-500 focus:border-blue-500 outline-none"></div>` } for(let j=0;j<numC;j++){ divConsumidores.innerHTML+=`<div class="flex items-center space-x-3"><label class="w-24 text-sm font-medium text-gray-700">Consumidor ${j+1}:</label><input type="number" id="demanda_${j}" min="0" placeholder="Dem." class="flex-1 border border-gray-300 rounded px-3 py-1.5 focus:ring-green-500 focus:border-green-500 outline-none"></div>` } painelCustos.classList.remove('hidden'); let htmlCustos='<table class="w-full text-center border-collapse"><thead><tr><th class="p-3 border-b border-yellow-200 font-semibold text-yellow-800">Forn. \\ Cons.</th>'; for(let j=0;j<numC;j++){ htmlCustos+=`<th class="p-3 border-b border-yellow-200 font-semibold text-yellow-800">Cons. ${j+1}</th>` } htmlCustos+='</tr></thead><tbody>'; for(let i=0;i<numF;i++){ htmlCustos+=`<tr class="hover:bg-yellow-50/50 transition-colors"><td class="p-3 font-medium text-yellow-800 border-b border-yellow-100">Fornecedor ${i+1}</td>`; for(let j=0;j<numC;j++){ htmlCustos+=`<td class="p-3 border-b border-yellow-100"><div class="flex justify-center items-center"><span class="text-gray-400 mr-1 text-sm">$</span><input type="number" id="custo_${i}_${j}" min="0" value="0" class="w-24 border border-gray-300 rounded px-2 py-1 text-center focus:ring-yellow-500 focus:border-yellow-500 outline-none"></div></td>` } htmlCustos+='</tr>' } htmlCustos+='</tbody></table>'; divCustos.innerHTML=htmlCustos; document.getElementById('step-1').classList.add('hidden'); document.getElementById('step-2').classList.remove('hidden'); document.getElementById('step-3').classList.add('hidden'); }
+function resolverPeloMetodoAtual(oferta, demanda, custos) {
+    if (metodoAtualId === 'noroeste') return metodoCantoNoroeste(oferta, demanda);
+    if (metodoAtualId === 'minimo') return metodoCustoMinimo(oferta, demanda, custos);
+    return metodoAproximacaoVogel(oferta, demanda, custos);
+}
 
-function voltarPasso1(){ document.getElementById('step-1').classList.remove('hidden'); document.getElementById('step-2').classList.add('hidden'); document.getElementById('step-3').classList.add('hidden'); }
+function selecionarMetodo(id, nomeDoMetodo) {
+    metodoAtualId = id;
+    definirTexto('titulo-principal', nomeDoMetodo);
+    definirTexto('subtitulo-principal', 'Preencha as dimensões para continuar');
+    irParaEtapa('step-1');
+}
 
-function calcular(){ const numF=parseInt(document.getElementById('numFornecedores').value); const numC=parseInt(document.getElementById('numConsumidores').value); let oferta=[]; let demanda=[]; let custos=[]; let totalOferta=0; let totalDemanda=0; for(let i=0;i<numF;i++){ let val=parseFloat(document.getElementById(`oferta_${i}`).value); if(isNaN(val)){ alert(`Preencha a capacidade do Fornecedor ${i+1}`); return } oferta.push(val); totalOferta+=val } for(let j=0;j<numC;j++){ let val=parseFloat(document.getElementById(`demanda_${j}`).value); if(isNaN(val)){ alert(`Preencha a demanda do Consumidor ${j+1}`); return } demanda.push(val); totalDemanda+=val } for(let i=0;i<numF;i++){ let linhaCustos=[]; for(let j=0;j<numC;j++){ let val=parseFloat(document.getElementById(`custo_${i}_${j}`).value); if(isNaN(val)){ alert(`Preencha o custo para o Fornecedor ${i+1} -> Consumidor ${j+1}`); return } linhaCustos.push(val) } custos.push(linhaCustos) } if(totalOferta!==totalDemanda) console.warn(`Atenção: A oferta total (${totalOferta}) é diferente da demanda total (${totalDemanda}). O modelo não está balanceado.`); let matrizAlocacao; const painelResultadoCusto=document.getElementById('painel-resultado-custo'); if(metodoAtualId==='noroeste') matrizAlocacao=metodoCantoNoroeste(oferta,demanda); else if(metodoAtualId==='minimo') matrizAlocacao=metodoCustoMinimo(oferta,demanda,custos); else if(metodoAtualId==='vogel') matrizAlocacao=metodoAproximacaoVogel(oferta,demanda,custos); let custoTotal=0; for(let i=0;i<numF;i++) for(let j=0;j<numC;j++) custoTotal+=matrizAlocacao[i][j]*custos[i][j]; document.getElementById('valor-custo').innerText=custoTotal.toLocaleString('pt-BR'); painelResultadoCusto.classList.remove('hidden'); renderizarTabela(matrizAlocacao,numF,numC,oferta,demanda); document.getElementById('step-3').classList.remove('hidden'); }
+function voltarMenu() {
+    definirTexto('titulo-principal', 'Problema do Transporte');
+    definirTexto('subtitulo-principal', 'Escolha um método para distribuir o transporte');
+    irParaEtapa('step-0');
+}
 
-function renderizarTabela(matriz,numF,numC,oferta,demanda){ const cabecalho=document.getElementById('tabela-cabecalho'); const corpo=document.getElementById('tabela-corpo'); cabecalho.innerHTML=''; corpo.innerHTML=''; let trCabecalho='<tr><th class="px-6 py-3 text-sm font-bold text-gray-500 uppercase tracking-wider bg-gray-50">Matriz</th>'; for(let j=0;j<numC;j++) trCabecalho+=`<th class="px-6 py-3 text-sm font-bold text-gray-500 uppercase tracking-wider bg-gray-50">Cons. ${j+1}</th>`; trCabecalho+=`<th class="px-6 py-3 text-sm font-bold text-gray-500 uppercase tracking-wider bg-blue-100">Oferta</th></tr>`; cabecalho.innerHTML=trCabecalho; for(let i=0;i<numF;i++){ let tr=`<tr><td class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-700 bg-gray-50">Forn. ${i+1}</td>`; for(let j=0;j<numC;j++){ const val=matriz[i][j]; const corClasse=val>0?'text-green-700 font-bold bg-green-50':'text-gray-400'; tr+=`<td class="px-6 py-4 whitespace-nowrap text-lg ${corClasse}">${val>0?val:'-'}</td>` } tr+=`<td class="px-6 py-4 whitespace-nowrap text-sm font-bold text-blue-700 bg-blue-50">${oferta[i]}</td></tr>`; corpo.innerHTML+=tr } let trDemanda=`<tr><td class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-700 bg-green-100">Demanda</td>`; for(let j=0;j<numC;j++) trDemanda+=`<td class="px-6 py-4 whitespace-nowrap text-sm font-bold text-green-700 bg-green-100">${demanda[j]}</td>`; trDemanda+=`<td class="px-6 py-4 bg-gray-200"></td></tr>`; corpo.innerHTML+=trDemanda }
+function voltarParaDimensoes() {
+    irParaEtapa('step-1');
+}
 
-function reiniciarMesmoMetodo(){ document.getElementById('step-3').classList.add('hidden'); document.getElementById('step-2').classList.add('hidden'); document.getElementById('step-1').classList.remove('hidden'); }
+function criarCampoNumerico(id, rotulo, placeholder, cor) {
+    return `
+        <div class="flex items-center space-x-3">
+            <label class="w-24 text-sm font-medium text-gray-700">${rotulo}:</label>
+            <input type="number" id="${id}" min="0" placeholder="${placeholder}"
+                class="flex-1 border border-gray-300 rounded px-3 py-1.5 focus:ring-${cor}-500 focus:border-${cor}-500 outline-none">
+        </div>`;
+}
+
+function criarTabelaDeCustos(numFornecedores, numConsumidores) {
+    const cabecalho = repetirHtml(numConsumidores, (coluna) =>
+        `<th class="p-3 border-b border-yellow-200 font-semibold text-yellow-800">Cons. ${coluna + 1}</th>`);
+
+    const linhas = repetirHtml(numFornecedores, (linha) => {
+        const celulas = repetirHtml(numConsumidores, (coluna) => `
+            <td class="p-3 border-b border-yellow-100">
+                <div class="flex justify-center items-center">
+                    <span class="text-gray-400 mr-1 text-sm">$</span>
+                    <input type="number" id="custo_${linha}_${coluna}" min="0" value="0"
+                        class="w-24 border border-gray-300 rounded px-2 py-1 text-center focus:ring-yellow-500 focus:border-yellow-500 outline-none">
+                </div>
+            </td>`);
+
+        return `
+            <tr class="hover:bg-yellow-50/50 transition-colors">
+                <td class="p-3 font-medium text-yellow-800 border-b border-yellow-100">Fornecedor ${linha + 1}</td>
+                ${celulas}
+            </tr>`;
+    });
+
+    return `
+        <table class="w-full text-center border-collapse">
+            <thead>
+                <tr>
+                    <th class="p-3 border-b border-yellow-200 font-semibold text-yellow-800">Forn. \\ Cons.</th>
+                    ${cabecalho}
+                </tr>
+            </thead>
+            <tbody>${linhas}</tbody>
+        </table>`;
+}
+
+function gerarFormularios() {
+    const numFornecedores = lerInteiro('numFornecedores');
+    const numConsumidores = lerInteiro('numConsumidores');
+
+    const dimensoesInvalidas =
+        isNaN(numFornecedores) || isNaN(numConsumidores) || numFornecedores < 1 || numConsumidores < 1;
+    if (dimensoesInvalidas) {
+        alert('Por favor, insira valores válidos e maiores que zero.');
+        return;
+    }
+
+    elemento('inputs-fornecedores').innerHTML = repetirHtml(numFornecedores, (linha) =>
+        criarCampoNumerico(`oferta_${linha}`, `Fornecedor ${linha + 1}`, 'Cap.', 'blue'));
+
+    elemento('inputs-consumidores').innerHTML = repetirHtml(numConsumidores, (coluna) =>
+        criarCampoNumerico(`demanda_${coluna}`, `Consumidor ${coluna + 1}`, 'Dem.', 'green'));
+
+    elemento('inputs-custos').innerHTML = criarTabelaDeCustos(numFornecedores, numConsumidores);
+    mostrar('painel-custos');
+
+    construirPainelCasosEspeciais(numFornecedores, numConsumidores);
+    irParaEtapa('step-2');
+}
+
+function lerLista(prefixoId, quantidade, descricaoDoCampo) {
+    const valores = [];
+    for (let indice = 0; indice < quantidade; indice++) {
+        const valor = lerNumero(`${prefixoId}_${indice}`);
+        if (isNaN(valor)) {
+            alert(`Preencha ${descricaoDoCampo} ${indice + 1}`);
+            return null;
+        }
+        valores.push(valor);
+    }
+    return valores;
+}
+
+function lerMatrizDeCustos(numFornecedores, numConsumidores) {
+    const custos = [];
+    for (let linha = 0; linha < numFornecedores; linha++) {
+        const custosDaLinha = [];
+        for (let coluna = 0; coluna < numConsumidores; coluna++) {
+            const valor = lerNumero(`custo_${linha}_${coluna}`);
+            if (isNaN(valor)) {
+                alert(`Preencha o custo para o Fornecedor ${linha + 1} -> Consumidor ${coluna + 1}`);
+                return null;
+            }
+            custosDaLinha.push(valor);
+        }
+        custos.push(custosDaLinha);
+    }
+    return custos;
+}
+
+function calcular() {
+    const numFornecedores = lerInteiro('numFornecedores');
+    const numConsumidores = lerInteiro('numConsumidores');
+
+    const oferta = lerLista('oferta', numFornecedores, 'a capacidade do Fornecedor');
+    if (oferta === null) return;
+
+    const demanda = lerLista('demanda', numConsumidores, 'a demanda do Consumidor');
+    if (demanda === null) return;
+
+    const custos = lerMatrizDeCustos(numFornecedores, numConsumidores);
+    if (custos === null) return;
+
+    const totalOferta = somar(oferta);
+    const totalDemanda = somar(demanda);
+    if (totalOferta !== totalDemanda) {
+        console.warn(`Atenção: a oferta total (${totalOferta}) é diferente da demanda total (${totalDemanda}). O modelo não está balanceado.`);
+    }
+
+    const alocacao = resolverPeloMetodoAtual(oferta, demanda, custos);
+    const custoTotal = calcularCustoTotal(alocacao, custos);
+
+    definirTexto('valor-custo', custoTotal.toLocaleString('pt-BR'));
+    mostrar('painel-resultado-custo');
+    renderizarTabelaResultado(alocacao, oferta, demanda);
+    mostrar('step-3');
+
+    executarTesteDeOtimalidade(oferta, demanda, custos);
+}
+
+const CLASSE_CABECALHO_RESULTADO = 'px-6 py-3 text-sm font-bold text-gray-500 uppercase tracking-wider';
+
+function renderizarTabelaResultado(alocacao, oferta, demanda) {
+    const numConsumidores = demanda.length;
+
+    const cabecalho = repetirHtml(numConsumidores, (coluna) =>
+        `<th class="${CLASSE_CABECALHO_RESULTADO} bg-gray-50">Cons. ${coluna + 1}</th>`);
+
+    elemento('tabela-cabecalho').innerHTML = `
+        <tr>
+            <th class="${CLASSE_CABECALHO_RESULTADO} bg-gray-50">Matriz</th>
+            ${cabecalho}
+            <th class="${CLASSE_CABECALHO_RESULTADO} bg-blue-100">Oferta</th>
+        </tr>`;
+
+    const linhas = repetirHtml(oferta.length, (linha) => {
+        const celulas = repetirHtml(numConsumidores, (coluna) => {
+            const quantidade = alocacao[linha][coluna];
+            const classe = quantidade > 0 ? 'text-green-700 font-bold bg-green-50' : 'text-gray-400';
+            return `<td class="px-6 py-4 whitespace-nowrap text-lg ${classe}">${quantidade > 0 ? quantidade : '-'}</td>`;
+        });
+
+        return `
+            <tr>
+                <td class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-700 bg-gray-50">Forn. ${linha + 1}</td>
+                ${celulas}
+                <td class="px-6 py-4 whitespace-nowrap text-sm font-bold text-blue-700 bg-blue-50">${oferta[linha]}</td>
+            </tr>`;
+    });
+
+    const celulasDemanda = repetirHtml(numConsumidores, (coluna) =>
+        `<td class="px-6 py-4 whitespace-nowrap text-sm font-bold text-green-700 bg-green-100">${demanda[coluna]}</td>`);
+
+    const linhaDemanda = `
+        <tr>
+            <td class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-700 bg-green-100">Demanda</td>
+            ${celulasDemanda}
+            <td class="px-6 py-4 bg-gray-200"></td>
+        </tr>`;
+
+    elemento('tabela-corpo').innerHTML = linhas + linhaDemanda;
+}
